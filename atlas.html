@@ -6,6 +6,10 @@
   <title>In Situ Atlas | Tirtha Das Banerjee</title>
   <meta name="description" content="Searchable atlas of gene expression images in Bicyclus anynana and zebrafish tissues, by Tirtha Das Banerjee.">
   <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/site.css">
   <style>
     :root {
       --scope: #15121f;      /* viewing stage behind the images */
@@ -27,6 +31,17 @@
       background: linear-gradient(to top, rgba(0,0,0,.88), rgba(0,0,0,0));
       color: #fff; font-size: .75rem; line-height: 1.25rem; text-align: left;
     }
+    .chanbar { display: flex; flex-direction: column; gap: .35rem; align-items: stretch; }
+    .chanbar button { color: #e9e3ff; background: rgba(255,255,255,.06); border: 1px solid #3a3352; border-radius: .5rem; padding: .4rem .7rem; font-size: .9rem; text-align: left; }
+    .chanbar button:hover { background: rgba(255,255,255,.14); }
+    .chanbar button[aria-pressed="true"] { background: #e9e3ff; color: #15121f; border-color: #e9e3ff; }
+    .chanbar label { color: #c9c3dc; font-size: .85rem; margin-top: .3rem; display: inline-flex; gap: .4rem; align-items: center; }
+    .gray img { filter: grayscale(1) contrast(1.35); }
+    .sbs { display: grid; gap: .5rem; width: 100%; height: 100%; }
+    .sbs figure { position: relative; margin: 0; min-height: 0; background: #000; border-radius: .4rem; overflow: hidden; }
+    .sbs img { width: 100%; height: 100%; object-fit: contain; }
+    .sbs figcaption { position: absolute; left: .4rem; top: .3rem; color: #fff; font-size: .8rem; background: rgba(0,0,0,.6); padding: .05rem .45rem; border-radius: 999px; }
+    .nothumb { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #8f86ad; font-size: .8rem; }
     .tile .play {
       position: absolute; top: .5rem; right: .5rem; font-size: .7rem; color: #fff;
       background: rgba(0,0,0,.6); padding: .1rem .45rem; border-radius: 999px;
@@ -48,31 +63,32 @@
     button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid #8b5cf6; outline-offset: 2px; }
     #viewer { position: fixed; inset: 0; z-index: 60; background: rgba(10,8,18,.96); display: none; }
     #viewer.open { display: flex; }
-    #viewer .media { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; padding: 1rem; }
-    #viewer .media img, #viewer .media video { max-width: 100%; max-height: 100%; object-fit: contain; }
-    #viewer aside { width: 22rem; max-width: 100%; background: var(--scope-2); color: var(--ink-soft); overflow-y: auto; padding: 1.5rem; }
-    #viewer aside h2 { color: #fff; }
+    #viewer .media { flex: 1 1 auto; min-width: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 1rem 3.5rem; }
+    #viewer .media img, #viewer .media video { width: 100%; height: 100%; object-fit: contain; }
+    #viewer aside { flex: 0 0 22rem; position: relative; z-index: 2; width: 22rem; max-width: 100%; background: var(--scope-2); color: var(--ink-soft); overflow-y: auto; padding: 1.5rem; }
+    #viewer aside h2 { color: #fff; min-width: 0; overflow-wrap: anywhere; }
+    #viewer aside { overflow-x: hidden; }
     #viewer aside dt { color: #8f86ad; font-size: .8rem; margin-top: .9rem; }
     #viewer aside dd { color: #f3f0ff; }
     #viewer aside a { color: #c4b5fd; text-decoration: underline; }
     .vbtn { color: #fff; background: rgba(255,255,255,.08); border-radius: 999px; width: 2.5rem; height: 2.5rem; font-size: 1.2rem; }
     .vbtn:hover { background: rgba(255,255,255,.18); }
+    .navbtn { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; }
+    .navbtn:disabled { opacity: .25; }
     #status { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); color: #cfc7ea; font-size: .8rem; }
     @media (max-width: 800px) {
       #viewer.open { flex-direction: column; }
       #viewer .media { flex: 0 0 55%; }
-      #viewer aside { width: 100%; flex: 1; }
+      #viewer aside { width: 100%; flex: 1 1 auto; }
+      #viewer .media { padding: .5rem 3rem; }
     }
     @media (prefers-reduced-motion: no-preference) {
       .tile { transition: border-color .15s ease; }
     }
   </style>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/site.css">
 </head>
 <body class="site text-gray-800 min-h-screen flex flex-col">
+<div class="bg-blobs" aria-hidden="true"><span></span><span></span><span></span></div>
 
   <!-- Navbar (same as the rest of the site) -->
   <nav class="site-nav" aria-label="Main">
@@ -109,7 +125,7 @@
     <section class="grid gap-3 grid-cols-2 md:grid-cols-6 mb-4" aria-label="Search and filter">
       <label class="col-span-2">
         <span class="block text-sm text-gray-600 mb-1">Gene or protein</span>
-        <input id="q" class="field" type="search" list="gene-list" placeholder="e.g. optix, spalt, LOC112046662" autocomplete="off">
+        <input id="q" class="field" type="search" list="gene-list" placeholder="e.g. optix, hairy, LOC112046662" autocomplete="off">
         <datalist id="gene-list"></datalist>
       </label>
       <label><span class="block text-sm text-gray-600 mb-1">Species</span><select id="f-species" class="field"></select></label>
@@ -135,12 +151,10 @@
 
   <!-- Full-resolution viewer -->
   <div id="viewer" role="dialog" aria-modal="true" aria-labelledby="v-title">
-    <div class="media relative">
-      <div id="v-media" class="w-full h-full flex items-center justify-center"></div>
-      <div class="absolute top-3 left-3 flex gap-2">
-        <button class="vbtn" id="v-prev" aria-label="Previous image">&#8249;</button>
-        <button class="vbtn" id="v-next" aria-label="Next image">&#8250;</button>
-      </div>
+    <div class="media relative" style="flex-direction:column">
+      <div id="v-media" class="w-full flex-1 flex items-center justify-center" style="min-height:0"></div>
+      <button class="vbtn navbtn" id="v-prev" aria-label="Previous image" style="left:.5rem">&#8249;</button>
+      <button class="vbtn navbtn" id="v-next" aria-label="Next image" style="right:.5rem">&#8250;</button>
       <p id="status"></p>
     </div>
     <aside>
@@ -148,8 +162,12 @@
         <h2 id="v-title" class="text-lg font-semibold"></h2>
         <button class="vbtn flex-shrink-0" id="v-close" aria-label="Close viewer">&times;</button>
       </div>
+      <div class="mt-5">
+        <p style="color:#8f86ad;font-size:.8rem;margin-bottom:.4rem">View</p>
+        <div id="v-chans" class="chanbar" role="toolbar" aria-label="Channels"></div>
+      </div>
       <dl id="v-meta"></dl>
-      <p class="mt-6 text-sm"><a id="v-full" href="#" target="_blank" rel="noopener">Open the full-resolution file</a></p>
+      <p class="mt-6 text-sm"><a id="v-full" href="#" target="_blank" rel="noopener">Open this image on its own</a></p>
     </aside>
   </div>
 
@@ -169,7 +187,8 @@
   let all = [], shown = [], limit = PAGE, base = "", current = -1;
 
   const dot = c => c && COLORS[c] ? `<span class="dot" style="background:${COLORS[c]}" aria-hidden="true"></span>` : "";
-  const geneLine = r => r.targets.map(t => `<span class="gene">${dot(t.color)}${esc(t.name)}</span>`).join("");
+  const fullOf = t => t.long && t.long.toLowerCase() !== t.name.toLowerCase() ? t.long : "";
+  const geneLine = r => r.targets.map(t => `<span class="gene" style="display:block">${dot(t.color)}${esc(t.name)}${fullOf(t) ? ` <span style="font-style:normal;opacity:.8">${esc(fullOf(t))}</span>` : ""}</span>`).join("");
   const title = r => r.targets.length ? r.targets.map(t => t.name).join(", ") : "Genes to be added";
   const place = r => [cap(r.stage), r.tissue].filter(Boolean).join(" ");
 
@@ -190,11 +209,16 @@
     return genes.length;
   }
 
+  // Search: if the text is exactly a gene name in the atlas, show only cards with that gene.
+  // Otherwise match the start of a gene name, a word in a full name (e.g. "hairy"), or an NCBI locus.
+  let geneNames = new Set();
   function matches(r, q) {
     if (!q) return true;
-    const hay = [...r.targets.map(t => t.name), ...r.locus].map(s => s.toLowerCase());
-    if (hay.includes(q)) return true;
-    return hay.some(h => h.startsWith(q)) || (q.length > 3 && r.caption.toLowerCase().includes(q));
+    const names = r.targets.map(t => t.name.toLowerCase());
+    if (geneNames.has(q)) return names.includes(q);
+    if (r.locus.some(l => l.toLowerCase() === q)) return true;
+    if (names.some(n => n.startsWith(q))) return true;
+    return q.length > 2 && r.targets.some(t => t.long && t.long.toLowerCase().split(/[^a-z0-9]+/).some(w => w.startsWith(q)));
   }
 
   function apply(resetLimit = true) {
@@ -215,9 +239,9 @@
     const slice = shown.slice(0, limit);
     $("grid").innerHTML = slice.map((r, i) => `
       <button class="tile" data-i="${i}" aria-label="Open ${esc(title(r))}, ${esc(place(r))}">
-        ${r.thumb ? `<img src="${esc(r.thumb)}" alt="" loading="lazy" decoding="async" width="${r.w || ""}" height="${r.h || ""}">` : ""}
+        ${r.thumb ? `<img src="${esc(U(r.thumb))}" data-id="${esc(r.id)}" alt="" loading="lazy" decoding="async">` : ""}
         ${r.kind === "video" ? `<span class="play">Video</span>` : ""}
-        <span class="cap">${r.targets.length ? geneLine(r) : "<em>Genes to be added</em>"}<br><span style="opacity:.75">${esc(place(r))}</span></span>
+        <span class="cap">${r.targets.length ? geneLine(r) : "<em>Genes to be added</em>"}<span style="opacity:.75;display:block;margin-top:.2rem">${r.species !== "Bicyclus anynana" ? `<i>${esc(r.species)}</i> · ` : ""}${esc(place(r))}</span></span>
       </button>`).join("");
     $("more").classList.toggle("hidden", shown.length <= limit);
     $("more").textContent = `Show more images (${shown.length - limit} left)`;
@@ -227,23 +251,35 @@
     $("summary").textContent = `Showing ${shown.length} of ${all.length} images.`;
   }
 
-  function src(r) { return /^https?:/.test(r.file) ? r.file : base + r.file; }
+  let partUrls = {};
+  const U = p => {
+    if (/^(https?:|data:|file:|assets\/)/.test(p)) return p;     // assets/ = files kept in the website itself
+    const m = /^p(\d+)\/(.*)$/.exec(p);          // images are split over several sites, p1/, p2/ ...
+    return m && partUrls[m[1]] ? partUrls[m[1]] + m[2] : base + p;
+  };
+  function src(r) { return U(r.file); }
 
   function openViewer(i) {
     current = i; const r = shown[i]; if (!r) return;
     const media = $("v-media"), status = $("status");
     status.textContent = "";
-    if (r.kind === "video") {
-      media.innerHTML = `<video src="${esc(src(r))}" controls autoplay muted loop playsinline></video>`;
-    } else {
-      media.innerHTML = r.thumb ? `<img src="${esc(r.thumb)}" alt="${esc(title(r))}">` : "";
-      status.textContent = "Loading full resolution";
-      const full = new Image();
-      full.onload = () => { if (current === i) { media.innerHTML = ""; full.alt = title(r); media.appendChild(full); status.textContent = ""; } };
-      full.onerror = () => { if (current === i) status.textContent = "The full-resolution file could not be loaded."; };
-      full.src = src(r);
-    }
-    $("v-title").innerHTML = r.targets.length ? r.targets.map(t => `<span class="gene">${dot(t.color)}${esc(t.name)}</span>`).join(" ") : "Genes to be added";
+    const chans = r.channels || [];
+    if (view !== "merged" && view !== "sbs" && !chans.some(c => c.label === view)) view = "merged";
+    if (view === "sbs" && !chans.length) view = "merged";
+    $("v-chans").parentElement.style.display = chans.length <= 1 ? "none" : "";
+    if (chans.length === 1) view = "merged";
+    $("v-chans").innerHTML = (chans.length > 1
+      ? [`<button data-v="merged" aria-pressed="${view === "merged"}">Merged</button>`]
+          .concat(chans.map((c, k) => `<button data-v="${esc(c.label)}" aria-pressed="${view === c.label}" title="Key ${k + 1}">${dot(c.color)}${esc(c.label)}</button>`))
+          .concat([`<button data-v="sbs" aria-pressed="${view === "sbs"}">Side by side</button>`,
+                   `<label><input type="checkbox" id="v-gray" ${gray ? "checked" : ""}> single channels in gray</label>`]).join("")
+      : `<span style="color:#8f86ad;font-size:.8rem">${chans.length === 1 ? "" : "No single-channel exports for this image"}</span>`);
+    showView(r, i);
+    const PF = "https://tirthadasbanerjee.com/HCR_Probe_Finder/#";
+    $("v-title").innerHTML = r.targets.length ? r.targets.map(t => `<span class="gene" style="display:block;margin-bottom:.5rem">${dot(t.color)}${esc(t.name)}${fullOf(t) ? ` <span style="font-style:normal;font-weight:400;color:#e9e3ff;font-size:.95rem">${esc(fullOf(t))}</span>` : ""}`
+      + `<span style="display:block;font-style:normal;font-weight:400;font-size:.8rem;margin-left:.9rem">`
+      + (t.pf ? `<a href="${PF}${encodeURIComponent(t.pf)}" target="_blank" rel="noopener" style="color:#c4b5fd;text-decoration:underline">probe sequences</a>` : `<span style="color:#8f86ad">not in the probe finder yet</span>`)
+      + (t.fly ? `<span style="color:#8f86ad"> · closest fly gene: ${esc(t.fly)}</span>` : "") + `</span></span>`).join("") : "Genes to be added";
     const rows = [];
     if (r.species) rows.push(["Species", `<i>${esc(r.species)}</i>`]);
     if (r.tissue || r.stage) rows.push(["Tissue and stage", esc(cap(place(r))) + (r.stage_detail ? ` (${esc(r.stage_detail)})` : "")]);
@@ -252,13 +288,48 @@
     if (r.locus.length) rows.push(["NCBI gene", r.locus.map(l => `<a href="https://www.ncbi.nlm.nih.gov/gene/?term=${encodeURIComponent(l)}" target="_blank" rel="noopener">${esc(l)}</a>`).join(", ")]);
     if (r.doi) rows.push(["Published in", `<a href="https://doi.org/${esc(r.doi)}" target="_blank" rel="noopener">${esc(r.doi)}</a>`]);
     if (r.caption) rows.push(["Caption", esc(r.caption)]);
-    if (r.notes) rows.push(["Details pending", esc(r.notes)]);
+    if (r.condition) rows.push(["Treatment or condition", esc(r.condition)]);
+    if (r.notes) rows.push(["Notes", esc(r.notes).replace(/; /g, "<br>")]);
     $("v-meta").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
     $("v-full").href = src(r);
     $("v-prev").disabled = i === 0; $("v-next").disabled = i === shown.length - 1;
     $("viewer").classList.add("open"); document.body.style.overflow = "hidden";
     $("v-close").focus();
   }
+  let view = "merged", gray = false;
+  function loadInto(el, url, alt, i, onfail) {
+    const im = new Image(); im.alt = alt;
+    im.onload = () => { if (current === i) { el.innerHTML = ""; el.appendChild(im); } };
+    im.onerror = () => { if (current === i) onfail(); };
+    im.src = url;
+  }
+  function showView(r, i) {
+    const media = $("v-media"), status = $("status");
+    status.textContent = "";
+    media.classList.toggle("gray", gray && view !== "merged" && view !== "sbs");
+    if (r.kind === "video") { media.innerHTML = `<video src="${esc(src(r))}" controls autoplay muted loop playsinline></video>`; return; }
+    if (view === "sbs") {
+      const panels = [{ label: "Merged", file: src(r), merged: true }].concat(r.channels);
+      const cols = panels.length <= 2 ? panels.length : panels.length <= 4 ? 2 : 3;
+      media.innerHTML = `<div class="sbs" style="grid-template-columns:repeat(${cols},1fr)">` + panels.map((p, k) =>
+        `<figure class="${gray && !p.merged ? "gray" : ""}"><div id="sbs-${k}" style="width:100%;height:100%"></div><figcaption>${p.merged ? "Merged" : dot(p.color) + esc(p.label)}</figcaption></figure>`).join("") + `</div>`;
+      panels.forEach((p, k) => loadInto($("sbs-" + k), U(p.file), p.label, i, () => { $("sbs-" + k).textContent = "could not load"; }));
+      return;
+    }
+    const ch = r.channels.find(c => c.label === view);
+    media.innerHTML = view === "merged" && r.thumb ? `<img src="${esc(U(r.thumb))}" alt="${esc(title(r))}">` : "";
+    status.textContent = "Loading full resolution";
+    loadInto(media, ch ? U(ch.file) : src(r), ch ? ch.label : title(r), i, () => { status.textContent = "This image could not be loaded right now. Please try again later."; });
+    const done = setInterval(() => { if (media.querySelector("img") && media.querySelector("img").complete && !media.querySelector("img").src.startsWith("data:")) { status.textContent = ""; clearInterval(done); } }, 200);
+    setTimeout(() => clearInterval(done), 20000);
+  }
+  $("v-chans").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b || current < 0) return;
+    view = b.dataset.v; openViewer(current);
+  });
+  $("v-chans").addEventListener("change", e => {
+    if (e.target.id === "v-gray") { gray = e.target.checked; showView(shown[current], current); }
+  });
   function closeViewer() {
     $("viewer").classList.remove("open"); $("v-media").innerHTML = ""; document.body.style.overflow = "";
     const t = document.querySelector(`.tile[data-i="${current}"]`); if (t) t.focus(); current = -1;
@@ -284,13 +355,19 @@
   document.addEventListener("keydown", e => {
     if (current < 0) return;
     if (e.key === "Escape") closeViewer();
+    const r0 = shown[current];
+    if (r0 && /^[0-9]$/.test(e.key) && (r0.channels || []).length) {
+      const n = +e.key; view = n === 0 ? "merged" : (r0.channels[n - 1] ? r0.channels[n - 1].label : view); openViewer(current);
+    }
+    if (r0 && (e.key === "s" || e.key === "S") && (r0.channels || []).length) { view = "sbs"; openViewer(current); }
     if (e.key === "ArrowLeft") step(-1);
     if (e.key === "ArrowRight") step(1);
   });
 
+
   let ready = false;
   function init(d) {
-    all = d.records; base = d.base_url || "";
+    all = d.records; geneNames = new Set(all.flatMap(r => r.targets.map(t => t.name.toLowerCase()))); base = d.base_url || ""; partUrls = d.part_urls || {};
     fillSelect($("f-species"), "species", "species");
     fillSelect($("f-tissue"), "tissue", "tissues");
     fillSelect($("f-stage"), "stage", "stages");
