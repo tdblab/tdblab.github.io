@@ -41,6 +41,22 @@
     .sbs figure { position: relative; margin: 0; min-height: 0; background: #000; border-radius: .4rem; overflow: hidden; }
     .sbs img { width: 100%; height: 100%; object-fit: contain; }
     .sbs figcaption { position: absolute; left: .4rem; top: .3rem; color: #fff; font-size: .8rem; background: rgba(0,0,0,.6); padding: .05rem .45rem; border-radius: 999px; }
+    #viewer .media canvas { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .rf-tools { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0 .2rem; }
+    .rf-tools button { color: #e9e3ff; background: rgba(255,255,255,.06); border: 1px solid #3a3352; border-radius: .5rem; padding: .25rem .6rem; font-size: .8rem; }
+    .rf-tools button:hover { background: rgba(255,255,255,.14); }
+    .rf-row { display: grid; grid-template-columns: auto auto 1fr; gap: .45rem; align-items: start; padding: .35rem 0; border-top: 1px solid #2f2945; }
+    .rf-row input[type=checkbox] { margin-top: .3rem; width: 1rem; height: 1rem; accent-color: #a78bfa; }
+    .rf-row input[type=color] { width: 1.3rem; height: 1.3rem; padding: 0; border: 1px solid #5b5378; border-radius: 50%; background: none; cursor: pointer; margin-top: .1rem; }
+    .rf-row input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+    .rf-row input[type=color]::-webkit-color-swatch { border: none; border-radius: 50%; }
+    .rf-row input[type=color]::-moz-color-swatch { border: none; border-radius: 50%; }
+    .chanbar button.rf-name { background: none; border: none; color: #fff; font-style: italic; font-weight: 600; padding: 0; font-size: .95rem; text-align: left; cursor: pointer; }
+    .chanbar button.rf-name:hover { text-decoration: underline; background: none; }
+    .chanbar button.rf-name[aria-pressed="true"] { color: #c4b5fd; background: none; text-decoration: underline; }
+    .rf-sub { display: block; font-size: .75rem; color: #8f86ad; }
+    .rf-sub a { font-size: .75rem; }
+    .sbs figure button { all: unset; display: block; width: 100%; height: 100%; cursor: pointer; }
     .nothumb { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #8f86ad; font-size: .8rem; }
     .tile .play {
       position: absolute; top: .5rem; right: .5rem; font-size: .7rem; color: #fff;
@@ -186,7 +202,8 @@
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   let all = [], shown = [], limit = PAGE, base = "", current = -1;
 
-  const dot = c => c && COLORS[c] ? `<span class="dot" style="background:${COLORS[c]}" aria-hidden="true"></span>` : "";
+  const colorOf = c => COLORS[c] || (/^#[0-9a-f]{6}$/i.test(c || "") ? c : "");
+  const dot = c => colorOf(c) ? `<span class="dot" style="background:${colorOf(c)}" aria-hidden="true"></span>` : "";
   const fullOf = t => t.long && t.long.toLowerCase() !== t.name.toLowerCase() ? t.long : "";
   const geneLine = r => r.targets.map(t => `<span class="gene" style="display:block">${dot(t.color)}${esc(t.name)}${fullOf(t) ? ` <span style="font-style:normal;opacity:.8">${esc(fullOf(t))}</span>` : ""}</span>`).join("");
   const title = r => r.targets.length ? r.targets.map(t => t.name).join(", ") : "Genes to be added";
@@ -241,7 +258,7 @@
       <button class="tile" data-i="${i}" aria-label="Open ${esc(title(r))}, ${esc(place(r))}">
         ${r.thumb ? `<img src="${esc(U(r.thumb))}" data-id="${esc(r.id)}" alt="" loading="lazy" decoding="async">` : ""}
         ${r.kind === "video" ? `<span class="play">Video</span>` : ""}
-        <span class="cap">${r.targets.length ? geneLine(r) : "<em>Genes to be added</em>"}<span style="opacity:.75;display:block;margin-top:.2rem">${r.species !== "Bicyclus anynana" ? `<i>${esc(r.species)}</i> · ` : ""}${esc(place(r))}</span></span>
+        <span class="cap">${r.kind === "ramfish" ? `<span style="display:block"><b>RAMFISH</b>, ${r.targets.length} genes in one wing</span><span style="display:block;font-style:italic;opacity:.85">${esc(r.channels.filter(c => c.on).map(c => c.label).join(", "))} shown</span>` : r.targets.length ? geneLine(r) : "<em>Genes to be added</em>"}<span style="opacity:.75;display:block;margin-top:.2rem">${r.species !== "Bicyclus anynana" ? `<i>${esc(r.species)}</i> · ` : ""}${esc(place(r))}</span></span>
       </button>`).join("");
     $("more").classList.toggle("hidden", shown.length <= limit);
     $("more").textContent = `Show more images (${shown.length - limit} left)`;
@@ -261,6 +278,8 @@
 
   function openViewer(i) {
     current = i; const r = shown[i]; if (!r) return;
+    if (r.kind === "ramfish") return openRamfish(r, i);
+    $("v-chans").previousElementSibling.textContent = "View"; $("v-full").textContent = "Open this image on its own";
     const media = $("v-media"), status = $("status");
     status.textContent = "";
     const chans = r.channels || [];
@@ -324,12 +343,132 @@
     setTimeout(() => clearInterval(done), 20000);
   }
   $("v-chans").addEventListener("click", e => {
-    const b = e.target.closest("button"); if (!b || current < 0) return;
+    const b = e.target.closest("button"); if (!b || current < 0 || !b.dataset.v) return;
     view = b.dataset.v; openViewer(current);
   });
   $("v-chans").addEventListener("change", e => {
     if (e.target.id === "v-gray") { gray = e.target.checked; showView(shown[current], current); }
   });
+  // ---- RAMFISH cards: many genes imaged in the same tissue, mixed in the browser ----
+  let rfView = "merged", bright = 1, mergeToken = 0;
+  const imgCache = new Map();
+  const loadImg = url => {
+    if (!imgCache.has(url)) imgCache.set(url, new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = bad; im.src = url; }));
+    return imgCache.get(url);
+  };
+  function finishOpen(r, i) {
+    const rows = [];
+    rows.push(["Species", `<i>${esc(r.species)}</i>`]);
+    rows.push(["Tissue and stage", esc(cap(place(r))) + (r.stage_detail ? ` (${esc(r.stage_detail)})` : "")]);
+    rows.push(["Method", esc(r.method)]);
+    if (r.caption) rows.push(["About this image", esc(r.caption)]);
+    $("v-meta").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+    $("v-prev").disabled = i === 0; $("v-next").disabled = i === shown.length - 1;
+    $("viewer").classList.add("open"); document.body.style.overflow = "hidden";
+  }
+  function openRamfish(r, i) {
+    if (!r._start) r._start = r.channels.map(c => [c.on, c.color]);
+    if (rfView !== "merged" && rfView !== "sbs" && !r.channels.some(c => c.label === rfView)) rfView = "merged";
+    $("v-title").innerHTML = `${esc(cap(place(r)))}<span style="display:block;font-weight:400;font-size:.9rem;color:#c9c3dc;margin-top:.25rem">${r.channels.length} genes in one wing, imaged with RAMFISH</span>`;
+    $("v-chans").previousElementSibling.textContent = "Show"; $("v-chans").parentElement.style.display = "";
+    const PF = "https://tirthadasbanerjee.com/HCR_Probe_Finder/#";
+    const nOn = r.channels.filter(c => c.on).length;
+    $("v-chans").innerHTML =
+      `<button data-rf="merged" aria-pressed="${rfView === "merged"}">Merged: the ${nOn} ticked gene${nOn === 1 ? "" : "s"}</button>` +
+      `<button data-rf="sbs" aria-pressed="${rfView === "sbs"}">All genes side by side</button>` +
+      `<label style="display:flex;gap:.5rem;align-items:center">Brightness <input id="rf-bright" type="range" min="0.5" max="3" step="0.1" value="${bright}" style="flex:1"></label>` +
+      `<p style="color:#c9c3dc;font-size:.8rem;margin-top:.8rem">Tick genes to add them to the merge. Click a color dot to change its color. Click a gene name to see it alone.</p>` +
+      `<div class="rf-tools"><button data-act="none">Untick all</button><button data-act="start">Starting set</button></div>` +
+      r.channels.map((c, k) => {
+        const t = r.targets[k] || {};
+        return `<div class="rf-row"><input type="checkbox" data-k="${k}" ${c.on ? "checked" : ""} aria-label="Add ${esc(c.label)} to the merge">` +
+          `<input type="color" data-k="${k}" value="${esc(c.color)}" aria-label="Color for ${esc(c.label)}">` +
+          `<span><button class="rf-name" data-rf="${esc(c.label)}" aria-pressed="${rfView === c.label}">${esc(c.label)}</button>` +
+          (fullOf(t) ? ` <span style="color:#e9e3ff;font-size:.85rem">${esc(fullOf(t))}</span>` : "") +
+          `<span class="rf-sub">${t.pf ? `<a href="${PF}${encodeURIComponent(t.pf)}" target="_blank" rel="noopener">probe sequences</a>` : "not in the probe finder yet"}${t.fly ? ` · closest fly gene: ${esc(t.fly)}` : ""}</span></span></div>`;
+      }).join("");
+    $("v-full").href = rfView === "merged" || rfView === "sbs" ? src(r) : U(r.channels.find(c => c.label === rfView).file);
+    $("v-full").textContent = rfView === "merged" || rfView === "sbs" ? "Open the starting merged image on its own" : `Open ${rfView} on its own`;
+    finishOpen(r, i);
+    rfShow(r, i);
+  }
+  function rfShow(r, i) {
+    const media = $("v-media"), status = $("status");
+    media.classList.remove("gray"); status.textContent = "";
+    const tok = ++mergeToken;
+    if (rfView === "sbs") {
+      media.innerHTML = `<div class="sbs" style="grid-template-columns:repeat(6,1fr);grid-auto-rows:min-content;overflow-y:auto;align-content:start">` + r.channels.map((c, k) =>
+        `<figure style="aspect-ratio:1/1"><button data-rf="${esc(c.label)}" aria-label="Show ${esc(c.label)} alone"><img src="${esc(U(c.small))}" alt="${esc(c.label)}" loading="lazy" style="filter:brightness(${bright})"></button><figcaption>${c.on ? dot(c.color) : ""}${esc(c.label)}</figcaption></figure>`).join("") + `</div>`;
+      return;
+    }
+    if (rfView !== "merged") {
+      const c = r.channels.find(x => x.label === rfView);
+      status.textContent = "Loading";
+      loadImg(U(c.file)).then(im => {
+        if (tok !== mergeToken || current !== i) return;
+        const el = im.cloneNode(); el.alt = c.label; el.style.filter = `brightness(${bright})`;
+        media.innerHTML = ""; media.appendChild(el); status.textContent = "";
+      }).catch(() => { status.textContent = "This image could not be loaded right now. Please try again later."; });
+      return;
+    }
+    const on = r.channels.filter(c => c.on);
+    if (!on.length) { media.innerHTML = `<p style="color:#c9c3dc">Tick at least one gene to see the merge.</p>`; return; }
+    if (!media.querySelector("canvas")) media.innerHTML = `<img src="${esc(U(r.thumb))}" alt="" style="filter:brightness(${bright})">`;
+    status.textContent = `Mixing ${on.length} gene${on.length === 1 ? "" : "s"}`;
+    Promise.all(on.map(c => loadImg(U(c.file)))).then(ims => {
+      if (tok !== mergeToken || current !== i) return;
+      const W = ims[0].naturalWidth, H = ims[0].naturalHeight;
+      const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      const ctx = cv.getContext("2d"); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+      const off = document.createElement("canvas"); off.width = W; off.height = H; const o = off.getContext("2d");
+      on.forEach((c, k) => {                       // color each gene, then add the colors together
+        o.globalCompositeOperation = "source-over"; o.drawImage(ims[k], 0, 0, W, H);
+        o.globalCompositeOperation = "multiply"; o.fillStyle = c.color; o.fillRect(0, 0, W, H);
+        ctx.globalCompositeOperation = "lighter"; ctx.drawImage(off, 0, 0);
+      });
+      cv.style.filter = `brightness(${bright})`; cv.setAttribute("role", "img");
+      cv.setAttribute("aria-label", "Merged image of " + on.map(c => c.label).join(", "));
+      media.innerHTML = ""; media.appendChild(cv); status.textContent = "";
+    }).catch(() => { status.textContent = "Some genes could not be loaded right now. Please try again later."; });
+  }
+  function rfRedraw(changedMerge) {
+    const r = shown[current]; if (!r || r.kind !== "ramfish") return;
+    const n = r.channels.filter(c => c.on).length;
+    const b = $("v-chans").querySelector('[data-rf="merged"]');
+    if (b) b.textContent = `Merged: the ${n} ticked gene${n === 1 ? "" : "s"}`;
+    if (changedMerge && rfView !== "merged") { rfView = "merged"; openRamfish(r, current); return; }
+    rfShow(r, current);
+  }
+  $("v-chans").addEventListener("input", e => {
+    const r = shown[current]; if (!r || r.kind !== "ramfish") return;
+    if (e.target.id === "rf-bright") {
+      bright = +e.target.value;
+      $("v-media").querySelectorAll("canvas, img").forEach(el => el.style.filter = `brightness(${bright})`);
+    } else if (e.target.type === "color") {
+      r.channels[+e.target.dataset.k].color = e.target.value; r.targets[+e.target.dataset.k].color = e.target.value;
+      clearTimeout(rfRedraw.t); rfRedraw.t = setTimeout(() => rfRedraw(r.channels[+e.target.dataset.k].on), 150);
+    }
+  });
+  $("v-chans").addEventListener("change", e => {
+    const r = shown[current]; if (!r || r.kind !== "ramfish" || e.target.type !== "checkbox") return;
+    r.channels[+e.target.dataset.k].on = e.target.checked; rfRedraw(true);
+  });
+  $("v-chans").addEventListener("click", e => {
+    const r = shown[current]; if (!r || r.kind !== "ramfish") return;
+    const a = e.target.closest("[data-act]");
+    if (a) {
+      r.channels.forEach((c, k) => { if (a.dataset.act === "none") c.on = false; else { [c.on, c.color] = r._start[k]; r.targets[k].color = c.color; } });
+      rfView = "merged"; openRamfish(r, current); return;
+    }
+    const b = e.target.closest("[data-rf]"); if (!b) return;
+    rfView = b.dataset.rf; openRamfish(r, current);
+  });
+  $("v-media").addEventListener("click", e => {
+    const b = e.target.closest("[data-rf]"); const r = shown[current];
+    if (!b || !r || r.kind !== "ramfish") return;
+    rfView = b.dataset.rf; openRamfish(r, current);
+  });
+
   function closeViewer() {
     $("viewer").classList.remove("open"); $("v-media").innerHTML = ""; document.body.style.overflow = "";
     const t = document.querySelector(`.tile[data-i="${current}"]`); if (t) t.focus(); current = -1;
@@ -356,10 +495,10 @@
     if (current < 0) return;
     if (e.key === "Escape") closeViewer();
     const r0 = shown[current];
-    if (r0 && /^[0-9]$/.test(e.key) && (r0.channels || []).length) {
+    if (r0 && r0.kind !== "ramfish" && /^[0-9]$/.test(e.key) && (r0.channels || []).length) {
       const n = +e.key; view = n === 0 ? "merged" : (r0.channels[n - 1] ? r0.channels[n - 1].label : view); openViewer(current);
     }
-    if (r0 && (e.key === "s" || e.key === "S") && (r0.channels || []).length) { view = "sbs"; openViewer(current); }
+    if (r0 && r0.kind !== "ramfish" && (e.key === "s" || e.key === "S") && (r0.channels || []).length) { view = "sbs"; openViewer(current); }
     if (e.key === "ArrowLeft") step(-1);
     if (e.key === "ArrowRight") step(1);
   });
